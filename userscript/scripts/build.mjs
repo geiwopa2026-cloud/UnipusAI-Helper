@@ -14,17 +14,24 @@ const pkg = JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'u
 // `0.1.0` → `0.1`，`0.2.0` → `0.2`，`0.1.1` 保持 `0.1.1`（去掉末尾的 `.0`）
 const appVersion = String(pkg.version || '0.1').replace(/\.0$/, '');
 
+// 发布仓库：CI 内由 GitHub Actions 注入 `owner/repo`（fork 部署时自动指向 fork），
+// 本地构建回落到上游仓库，保证脚本头里的 download/update 地址始终与真实发布位置一致。
+const upstreamSlug = 'YSJohnson/UnipusAI-Helper';
+const repoSlug = (process.env.GITHUB_REPOSITORY || upstreamSlug).trim() || upstreamSlug;
+const repoUrl = `https://github.com/${repoSlug}`;
+const latestAssetUrl = `${repoUrl}/releases/latest/download/unipus-ai-helper.user.js`;
+
 export const USERSCRIPT_BANNER = `// ==UserScript==
 // @name         UnipusAI-Helper (U校园 AI 版全功能助手)
-// @namespace    https://github.com/YSJohnson/UnipusAI-Helper
+// @namespace    ${repoUrl}
 // @version      ${appVersion}
 // @description  轻量级 U 校园 AI 版油猴/脚本猫自动化学习助手：支持双代播放器(course-v2/v3)、官方答案接口、OpenAI 兼容大模型、全题型自动作答、虚拟麦克风口语注入、目标正确率控分与磨砂悬浮工作台。
 // @author       YSJohnson
 // @license      AGPL-3.0-or-later
-// @homepageURL  https://github.com/YSJohnson/UnipusAI-Helper
-// @supportURL   https://github.com/YSJohnson/UnipusAI-Helper/issues
-// @downloadURL  https://github.com/YSJohnson/UnipusAI-Helper/releases/latest/download/unipus-ai-helper.user.js
-// @updateURL    https://github.com/YSJohnson/UnipusAI-Helper/releases/latest/download/unipus-ai-helper.user.js
+// @homepageURL  ${repoUrl}
+// @supportURL   ${repoUrl}/issues
+// @downloadURL  ${latestAssetUrl}
+// @updateURL    ${latestAssetUrl}
 // @match        https://ucloud.unipus.cn/*
 // @match        https://ucontent.unipus.cn/*
 // @match        https://uai.unipus.cn/*
