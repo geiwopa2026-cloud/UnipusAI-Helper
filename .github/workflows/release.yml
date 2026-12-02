@@ -1,0 +1,73 @@
+name: Release Userscript
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的标签（形如 v0.1.0，需与 userscript/package.json 的 version 一致）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish Release Asset
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: userscript/package-lock.json
+
+      - name: Install userscript dependencies
+        working-directory: userscript
+        run: npm ci
+
+      - name: Typecheck, unit tests and build
+        working-directory: userscript
+        run: npm run check
+
+      - name: Verify tag matches package version
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const pkg = JSON.parse(fs.readFileSync("userscript/package.json", "utf8"));
+          const tag = process.env.RELEASE_TAG.replace(/^v/, "");
+          if (tag !== pkg.version) {
+            console.error(`Tag v${tag} does not match userscript/package.json version ${pkg.version}`);
+            process.exit(1);
+          }
+          console.log(`Tag and package version agree: ${pkg.version}`);
+          '
+
+      - name: Check built artifact
+        run: |
+          test -s dist/unipus-ai-helper.user.js
+          head -n 5 dist/unipus-ai-helper.user.js
+          ls -lh dist/unipus-ai-helper.user.js
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: UnipusAI-Helper ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: dist/unipus-ai-helper.user.js
+          fail_on_unmatched_files: true

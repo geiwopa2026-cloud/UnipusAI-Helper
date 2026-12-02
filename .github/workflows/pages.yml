@@ -1,0 +1,75 @@
+name: Deploy Userscript to Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "userscript/**"
+      - "docs/images/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Site Artifact
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: userscript/package-lock.json
+
+      - name: Install userscript dependencies
+        working-directory: userscript
+        run: npm ci
+
+      - name: Build userscript bundle
+        working-directory: userscript
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble site
+        run: |
+          set -euo pipefail
+          mkdir -p _site/images
+          cp userscript/site/index.html _site/index.html
+          cp dist/unipus-ai-helper.user.js _site/unipus-ai-helper.user.js
+          cp docs/images/js1.png docs/images/js2.png docs/images/js3.png _site/images/
+          ls -lhR _site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
